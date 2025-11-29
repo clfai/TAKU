@@ -1,0 +1,1796 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>TAKU v7.0 - QUANTUM PLAYER</title>
+    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;500;700;900&family=Rajdhani:wght@300;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --neon-primary: #00f3ff;
+            --neon-secondary: #00ff88;
+            --neon-accent: #ff0055;
+            --neon-glow: #bc13fe;
+            --neon-gold: #ffd700;
+            --glass-bg: rgba(8, 12, 20, 0.88);
+            --glass-border: rgba(255, 255, 255, 0.06);
+            --panel-border: 1px solid rgba(0, 243, 255, 0.25);
+            --text-main: #fff;
+            --bg-dark: #030308;
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        
+        body {
+            background-color: var(--bg-dark);
+            color: var(--text-main);
+            font-family: 'Rajdhani', sans-serif;
+            overflow: hidden;
+            height: 100vh;
+            width: 100vw;
+            user-select: none;
+            cursor: none;
+        }
+
+        /* === 自定义光标 === */
+        #cursor-ui {
+            position: fixed;
+            top: 0; left: 0;
+            pointer-events: none;
+            z-index: 9999;
+            mix-blend-mode: difference;
+        }
+        .cursor-dot {
+            width: 6px; height: 6px; 
+            background: var(--neon-primary);
+            border-radius: 50%; 
+            position: absolute; 
+            transform: translate(-50%, -50%);
+            box-shadow: 0 0 15px var(--neon-primary), 0 0 30px var(--neon-primary);
+            transition: transform 0.1s ease-out;
+        }
+        .cursor-ring {
+            width: 36px; height: 36px; 
+            border: 1.5px solid var(--neon-primary);
+            border-radius: 50%; 
+            position: absolute; 
+            transform: translate(-50%, -50%);
+            transition: all 0.15s cubic-bezier(0.25, 0.46, 0.45, 0.94);
+            opacity: 0.7;
+        }
+        .cursor-ring.hover {
+            width: 50px; height: 50px;
+            border-color: var(--neon-accent);
+            background: rgba(255, 0, 85, 0.1);
+        }
+        .cursor-trail {
+            width: 4px; height: 4px;
+            background: var(--neon-primary);
+            border-radius: 50%;
+            position: absolute;
+            transform: translate(-50%, -50%);
+            pointer-events: none;
+            opacity: 0;
+            transition: opacity 0.3s;
+        }
+
+        /* === 高级背景层 === */
+        .bg-layer {
+            position: absolute;
+            top: 0; left: 0; width: 100%; height: 100%;
+            pointer-events: none;
+            z-index: 0;
+        }
+
+        .bg-grid {
+            background-image: 
+                linear-gradient(rgba(0, 243, 255, 0.02) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(0, 243, 255, 0.02) 1px, transparent 1px);
+            background-size: 60px 60px;
+            animation: gridMove 20s linear infinite;
+        }
+
+        @keyframes gridMove {
+            0% { background-position: 0 0; }
+            100% { background-position: 60px 60px; }
+        }
+
+        .bg-radial {
+            background: radial-gradient(ellipse at 50% 50%, rgba(0, 243, 255, 0.03) 0%, transparent 60%);
+        }
+
+        .bg-noise {
+            opacity: 0.03;
+            background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)'/%3E%3C/svg%3E");
+        }
+
+
+
+        /* 角落装饰 */
+        .corner-decor {
+            position: fixed;
+            width: 100px; height: 100px;
+            pointer-events: none;
+            z-index: 50;
+        }
+        .corner-decor::before, .corner-decor::after {
+            content: '';
+            position: absolute;
+            background: var(--neon-primary);
+            opacity: 0.3;
+        }
+        .corner-decor.tl { top: 20px; left: 20px; }
+        .corner-decor.tl::before { width: 40px; height: 1px; top: 0; left: 0; }
+        .corner-decor.tl::after { width: 1px; height: 40px; top: 0; left: 0; }
+        .corner-decor.tr { top: 20px; right: 20px; }
+        .corner-decor.tr::before { width: 40px; height: 1px; top: 0; right: 0; }
+        .corner-decor.tr::after { width: 1px; height: 40px; top: 0; right: 0; }
+        .corner-decor.bl { bottom: 160px; left: 20px; }
+        .corner-decor.bl::before { width: 40px; height: 1px; bottom: 0; left: 0; }
+        .corner-decor.bl::after { width: 1px; height: 40px; bottom: 0; left: 0; }
+        .corner-decor.br { bottom: 160px; right: 20px; }
+        .corner-decor.br::before { width: 40px; height: 1px; bottom: 0; right: 0; }
+        .corner-decor.br::after { width: 1px; height: 40px; bottom: 0; right: 0; }
+
+        /* === 可视化层 === */
+        #visualizer-layer {
+            position: absolute;
+            top: 0; left: 0; width: 100%; height: 100%; 
+            z-index: 1;
+        }
+
+        /* === UI 布局 === */
+        #app-ui {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%; 
+            z-index: 10;
+            display: grid;
+            grid-template-columns: 300px 1fr;
+            grid-template-rows: 90px 1fr 130px;
+            pointer-events: none;
+        }
+
+        .glass-panel {
+            background: var(--glass-bg);
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+            border: 1px solid var(--glass-border);
+            pointer-events: auto;
+            position: relative;
+        }
+
+        .tech-corner::before, .tech-corner::after {
+            content: ''; position: absolute;
+            width: 12px; height: 12px;
+            border: 1px solid var(--neon-primary);
+            transition: all 0.3s;
+        }
+        .tech-corner::before { top: -1px; left: -1px; border-right: none; border-bottom: none; }
+        .tech-corner::after { bottom: -1px; right: -1px; border-left: none; border-top: none; }
+        .tech-corner:hover::before, .tech-corner:hover::after {
+            width: 20px; height: 20px;
+            border-color: var(--neon-accent);
+        }
+
+        /* === Header === */
+        .header {
+            grid-column: 1 / -1;
+            display: flex; 
+            align-items: center; 
+            justify-content: space-between;
+            padding: 0 40px;
+            border-bottom: 1px solid rgba(0, 243, 255, 0.08);
+            background: linear-gradient(180deg, rgba(5,8,15,0.98), rgba(5,8,15,0.9));
+        }
+
+        .brand-group { 
+            display: flex; 
+            flex-direction: column; 
+            justify-content: center; 
+        }
+        
+        .brand-name {
+            font-family: 'Orbitron', sans-serif;
+            font-size: 38px; 
+            font-weight: 900; 
+            letter-spacing: 8px;
+            background: linear-gradient(135deg, #fff 0%, var(--neon-primary) 50%, var(--neon-glow) 100%);
+            -webkit-background-clip: text; 
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            filter: drop-shadow(0 0 15px rgba(0, 243, 255, 0.4));
+            line-height: 1;
+            position: relative;
+            display: inline-block;
+            animation: titleGlow 3s ease-in-out infinite;
+        }
+
+        @keyframes titleGlow {
+            0%, 100% { filter: drop-shadow(0 0 15px rgba(0, 243, 255, 0.4)); }
+            50% { filter: drop-shadow(0 0 25px rgba(0, 243, 255, 0.7)); }
+        }
+
+        .brand-name .glitch {
+            position: absolute;
+            top: 0; left: 0;
+            opacity: 0;
+        }
+
+        .brand-name:hover .glitch {
+            animation: glitch 0.3s ease-out;
+        }
+
+        @keyframes glitch {
+            0%, 100% { opacity: 0; transform: translate(0); }
+            20% { opacity: 0.8; transform: translate(-2px, 2px); filter: hue-rotate(90deg); }
+            40% { opacity: 0.8; transform: translate(2px, -2px); filter: hue-rotate(180deg); }
+            60% { opacity: 0.8; transform: translate(-1px, 1px); filter: hue-rotate(270deg); }
+            80% { opacity: 0; transform: translate(1px, -1px); }
+        }
+
+        .version-tag {
+            font-size: 8px;
+            font-weight: 400;
+            color: var(--neon-accent);
+            font-family: 'Orbitron', sans-serif;
+            letter-spacing: 1px;
+            -webkit-text-fill-color: var(--neon-accent);
+            margin-left: 8px;
+            vertical-align: middle;
+        }
+
+        .brand-tagline {
+            font-size: 11px; 
+            color: rgba(255, 255, 255, 0.4);
+            letter-spacing: 4px;
+            margin-top: 10px; 
+            font-weight: 500; 
+            text-transform: uppercase;
+            font-family: 'Orbitron', sans-serif;
+        }
+
+        .header-center {
+            display: flex;
+            gap: 15px;
+            align-items: center;
+        }
+
+        .status-indicator {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 8px 16px;
+            background: rgba(0, 243, 255, 0.05);
+            border: 1px solid rgba(0, 243, 255, 0.2);
+            border-radius: 4px;
+        }
+
+        .status-dot {
+            width: 6px; height: 6px;
+            background: var(--neon-secondary);
+            border-radius: 50%;
+            box-shadow: 0 0 10px var(--neon-secondary);
+            animation: pulse 2s infinite;
+        }
+
+        .status-dot.inactive {
+            background: #666;
+            box-shadow: none;
+            animation: none;
+        }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 1; transform: scale(1); }
+            50% { opacity: 0.5; transform: scale(1.2); }
+        }
+
+        .status-text {
+            font-family: 'Orbitron';
+            font-size: 10px;
+            color: rgba(255, 255, 255, 0.6);
+            letter-spacing: 1px;
+        }
+
+        .import-btn {
+            background: transparent;
+            border: 1px solid var(--neon-primary);
+            color: var(--neon-primary);
+            padding: 12px 24px;
+            font-family: 'Orbitron'; 
+            font-size: 11px; 
+            letter-spacing: 2px;
+            position: relative;
+            overflow: hidden;
+            transition: all 0.3s cubic-bezier(0.25, 0.46, 0.45, 0.94);
+            cursor: pointer;
+        }
+
+        .import-btn::before {
+            content: '';
+            position: absolute;
+            top: 0; left: -100%;
+            width: 100%; height: 100%;
+            background: linear-gradient(90deg, transparent, rgba(0, 243, 255, 0.3), transparent);
+            transition: left 0.5s;
+        }
+
+        .import-btn:hover::before {
+            left: 100%;
+        }
+
+        .import-btn:hover {
+            background: rgba(0, 243, 255, 0.1);
+            box-shadow: 0 0 30px rgba(0, 243, 255, 0.3), inset 0 0 20px rgba(0, 243, 255, 0.1);
+            transform: translateY(-2px);
+        }
+
+        .sys-info {
+            text-align: right; 
+            font-size: 10px; 
+            color: rgba(255, 255, 255, 0.3);
+            font-family: 'Orbitron';
+            line-height: 1.8;
+        }
+        .sys-info span { color: var(--neon-primary); }
+        .sys-info .highlight { color: var(--neon-secondary); }
+
+        /* === 侧边栏 === */
+        .sidebar {
+            grid-row: 2 / 3;
+            border-right: 1px solid rgba(255,255,255,0.03);
+            display: flex; 
+            flex-direction: column;
+            background: linear-gradient(180deg, rgba(8, 12, 20, 0.95), rgba(5, 8, 15, 0.98));
+        }
+
+        .section-header {
+            padding: 20px;
+            border-bottom: 1px solid rgba(255,255,255,0.05);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .section-label {
+            font-size: 10px;
+            color: rgba(255, 255, 255, 0.3);
+            letter-spacing: 3px;
+            font-family: 'Orbitron';
+        }
+
+        .section-count {
+            font-size: 18px;
+            color: var(--neon-primary);
+            font-family: 'Orbitron';
+            font-weight: 700;
+            text-shadow: 0 0 10px var(--neon-primary);
+        }
+
+        .list-container { 
+            flex: 1; 
+            overflow-y: auto; 
+            padding: 8px 0;
+        }
+        .list-container::-webkit-scrollbar { width: 2px; }
+        .list-container::-webkit-scrollbar-track { background: rgba(255,255,255,0.02); }
+        .list-container::-webkit-scrollbar-thumb { 
+            background: var(--neon-primary);
+            border-radius: 1px;
+        }
+
+        .list-item {
+            padding: 14px 18px;
+            margin: 4px 10px;
+            color: rgba(255, 255, 255, 0.5);
+            font-size: 12px;
+            font-weight: 500;
+            letter-spacing: 0.5px;
+            transition: all 0.2s cubic-bezier(0.25, 0.46, 0.45, 0.94);
+            position: relative;
+            cursor: pointer;
+            background: rgba(255, 255, 255, 0.01);
+            border-radius: 4px;
+            border-left: 2px solid transparent;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .list-item:hover {
+            color: rgba(255, 255, 255, 0.9);
+            background: rgba(0, 243, 255, 0.05);
+            transform: translateX(4px);
+            border-left-color: rgba(0, 243, 255, 0.5);
+        }
+
+        .list-item.active {
+            color: var(--neon-primary);
+            background: linear-gradient(90deg, rgba(0, 243, 255, 0.12), transparent);
+            border-left-color: var(--neon-primary);
+            font-weight: 600;
+        }
+
+        .list-item.active::after {
+            content: '';
+            position: absolute;
+            left: 0; top: 0;
+            width: 2px; height: 100%;
+            background: var(--neon-primary);
+            box-shadow: 0 0 15px var(--neon-primary);
+        }
+
+        .item-index {
+            color: rgba(255, 255, 255, 0.2);
+            font-family: 'Orbitron';
+            font-size: 10px;
+            min-width: 24px;
+        }
+
+        .list-item.active .item-index {
+            color: var(--neon-accent);
+        }
+
+        .item-name {
+            flex: 1;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            text-transform: uppercase;
+        }
+
+        .item-type {
+            font-size: 8px;
+            padding: 2px 6px;
+            border-radius: 2px;
+            background: rgba(255, 255, 255, 0.05);
+            color: rgba(255, 255, 255, 0.3);
+            letter-spacing: 1px;
+        }
+
+        .list-item.active .item-type {
+            background: rgba(0, 243, 255, 0.1);
+            color: var(--neon-primary);
+        }
+
+        /* 分隔线 */
+        .section-divider {
+            height: 1px;
+            background: linear-gradient(90deg, transparent, rgba(0, 243, 255, 0.2), transparent);
+            margin: 10px 20px;
+        }
+
+        /* === 底部控制栏 === */
+        .controls-bar {
+            grid-column: 1 / -1;
+            grid-row: 3 / 4;
+            display: grid;
+            grid-template-rows: 6px 1fr;
+            background: linear-gradient(180deg, rgba(5, 8, 12, 0.95), rgba(3, 5, 8, 0.98));
+            border-top: 1px solid rgba(0, 243, 255, 0.08);
+        }
+
+        /* 进度条 */
+        .progress-area {
+            width: 100%; height: 100%;
+            position: relative;
+            cursor: pointer;
+            background: rgba(255, 255, 255, 0.02);
+            overflow: hidden;
+        }
+
+        .progress-buffer {
+            position: absolute;
+            top: 0; left: 0;
+            height: 100%; width: 0%;
+            background: rgba(255, 255, 255, 0.05);
+        }
+
+        .progress-track {
+            position: absolute; top: 0; left: 0;
+            height: 100%; width: 0%;
+            background: linear-gradient(90deg, var(--neon-primary), var(--neon-glow));
+            transition: width 0.05s linear;
+        }
+
+        .progress-glow {
+            position: absolute;
+            right: 0; top: -5px;
+            width: 20px; height: 16px;
+            background: radial-gradient(ellipse, var(--neon-primary), transparent);
+            opacity: 0.8;
+            filter: blur(3px);
+        }
+
+        .progress-area:hover .progress-track {
+            height: 100%;
+            box-shadow: 0 0 20px var(--neon-primary);
+        }
+
+        .time-tooltip {
+            position: absolute;
+            top: -30px;
+            padding: 4px 8px;
+            background: rgba(0, 0, 0, 0.9);
+            border: 1px solid var(--neon-primary);
+            border-radius: 3px;
+            font-family: 'Orbitron';
+            font-size: 10px;
+            color: var(--neon-primary);
+            pointer-events: none;
+            opacity: 0;
+            transform: translateX(-50%);
+            transition: opacity 0.2s;
+        }
+
+        .progress-area:hover .time-tooltip {
+            opacity: 1;
+        }
+
+        /* 主控制区 */
+        .main-controls {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 0 40px;
+            height: 100%;
+        }
+
+        .track-display {
+            display: flex;
+            flex-direction: column;
+            width: 280px;
+            gap: 8px;
+        }
+
+        .track-name {
+            font-size: 16px;
+            color: #fff;
+            font-weight: 600;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            letter-spacing: 0.5px;
+        }
+
+        .track-meta {
+            display: flex;
+            align-items: center;
+            gap: 15px;
+            font-family: 'Orbitron';
+            font-size: 11px;
+        }
+
+        .time-display {
+            color: var(--neon-primary);
+            display: flex;
+            gap: 5px;
+        }
+
+        .time-display .separator {
+            color: rgba(255, 255, 255, 0.3);
+        }
+
+        .track-info {
+            color: rgba(255, 255, 255, 0.3);
+            font-size: 9px;
+            letter-spacing: 1px;
+        }
+
+        /* 播放控制按钮 */
+        .control-group {
+            display: flex;
+            align-items: center;
+            gap: 20px;
+        }
+
+        .ctrl-btn {
+            background: transparent;
+            border: none;
+            color: rgba(255, 255, 255, 0.6);
+            font-size: 20px;
+            width: 44px; height: 44px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            transition: all 0.2s;
+            position: relative;
+            border-radius: 50%;
+        }
+
+        .ctrl-btn:hover {
+            color: var(--neon-primary);
+            background: rgba(0, 243, 255, 0.05);
+        }
+
+        .ctrl-btn.play-btn {
+            width: 64px; height: 64px;
+            font-size: 28px;
+            border: 2px solid rgba(0, 243, 255, 0.3);
+            color: var(--neon-primary);
+        }
+
+        .ctrl-btn.play-btn:hover {
+            border-color: var(--neon-primary);
+            box-shadow: 0 0 30px rgba(0, 243, 255, 0.3), inset 0 0 20px rgba(0, 243, 255, 0.1);
+            transform: scale(1.05);
+        }
+
+        .ctrl-btn.play-btn.playing {
+            animation: playPulse 2s ease-in-out infinite;
+        }
+
+        @keyframes playPulse {
+            0%, 100% { box-shadow: 0 0 20px rgba(0, 243, 255, 0.2); }
+            50% { box-shadow: 0 0 40px rgba(0, 243, 255, 0.4); }
+        }
+
+        .ctrl-btn.small {
+            width: 36px; height: 36px;
+            font-size: 14px;
+        }
+
+        .ctrl-btn.active {
+            color: var(--neon-accent);
+        }
+
+        /* 右侧控制 */
+        .right-controls {
+            display: flex;
+            align-items: center;
+            gap: 25px;
+        }
+
+        .volume-control {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .volume-icon {
+            color: rgba(255, 255, 255, 0.5);
+            font-size: 16px;
+            cursor: pointer;
+            transition: color 0.2s;
+        }
+
+        .volume-icon:hover {
+            color: var(--neon-primary);
+        }
+
+        .volume-slider {
+            width: 80px;
+            height: 3px;
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 2px;
+            appearance: none;
+            cursor: pointer;
+            position: relative;
+        }
+
+        .volume-slider::-webkit-slider-thumb {
+            appearance: none;
+            width: 12px; height: 12px;
+            background: var(--neon-primary);
+            border-radius: 50%;
+            cursor: pointer;
+            box-shadow: 0 0 10px var(--neon-primary);
+            transition: transform 0.2s;
+        }
+
+        .volume-slider::-webkit-slider-thumb:hover {
+            transform: scale(1.2);
+        }
+
+        .fullscreen-btn {
+            background: transparent;
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            color: rgba(255, 255, 255, 0.5);
+            padding: 8px 12px;
+            font-family: 'Orbitron';
+            font-size: 9px;
+            letter-spacing: 1px;
+            cursor: pointer;
+            transition: all 0.2s;
+            border-radius: 3px;
+        }
+
+        .fullscreen-btn:hover {
+            border-color: var(--neon-primary);
+            color: var(--neon-primary);
+            background: rgba(0, 243, 255, 0.05);
+        }
+
+        /* === 拖放区域 === */
+        .drop-overlay {
+            position: fixed;
+            top: 0; left: 0;
+            width: 100%; height: 100%;
+            background: rgba(0, 0, 0, 0.9);
+            z-index: 1000;
+            display: none;
+            align-items: center;
+            justify-content: center;
+            flex-direction: column;
+            gap: 20px;
+        }
+
+        .drop-overlay.active {
+            display: flex;
+        }
+
+        .drop-icon {
+            font-size: 80px;
+            color: var(--neon-primary);
+            animation: float 2s ease-in-out infinite;
+        }
+
+        @keyframes float {
+            0%, 100% { transform: translateY(0); }
+            50% { transform: translateY(-15px); }
+        }
+
+        .drop-text {
+            font-family: 'Orbitron';
+            font-size: 24px;
+            color: var(--neon-primary);
+            letter-spacing: 5px;
+        }
+
+        /* === 键盘快捷键提示 === */
+        .shortcuts-hint {
+            position: fixed;
+            bottom: 150px;
+            right: 20px;
+            font-family: 'Orbitron';
+            font-size: 9px;
+            color: rgba(255, 255, 255, 0.2);
+            letter-spacing: 1px;
+            z-index: 20;
+            pointer-events: none;
+        }
+
+        .shortcuts-hint kbd {
+            padding: 2px 6px;
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 3px;
+            margin: 0 3px;
+        }
+
+        /* === 动画关键帧 === */
+        @keyframes breathe {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.3; }
+        }
+
+        /* === 响应式 === */
+        @media (max-width: 900px) {
+            #app-ui {
+                grid-template-columns: 1fr;
+                grid-template-rows: 70px 1fr 120px;
+            }
+            .sidebar { display: none; }
+            .header { padding: 0 20px; }
+            .main-controls { padding: 0 20px; }
+            .track-display { width: 180px; }
+            .shortcuts-hint { display: none; }
+        }
+    </style>
+</head>
+<body>
+    <!-- 光标 -->
+    <div id="cursor-ui">
+        <div class="cursor-dot"></div>
+        <div class="cursor-ring"></div>
+    </div>
+
+    <!-- 背景层 -->
+    <div class="bg-layer bg-grid"></div>
+    <div class="bg-layer bg-radial"></div>
+    <div class="bg-layer bg-noise"></div>
+
+    <!-- 角落装饰 -->
+    <div class="corner-decor tl"></div>
+    <div class="corner-decor tr"></div>
+    <div class="corner-decor bl"></div>
+    <div class="corner-decor br"></div>
+
+    <!-- 可视化画布 -->
+    <div id="visualizer-layer">
+        <canvas id="visualizer"></canvas>
+    </div>
+
+    <!-- 主界面 -->
+    <div id="app-ui">
+        <!-- Header -->
+        <div class="header glass-panel tech-corner">
+            <div class="brand-group">
+                <div class="brand-name">
+                    TAKU
+                    <span class="brand-name glitch" aria-hidden="true">TAKU</span>
+                </div>
+                <div class="brand-tagline">QUANTUM AUDIO EXPERIENCE <span class="version-tag">3.o</span></div>
+            </div>
+
+            <div class="header-center">
+                <div class="status-indicator">
+                    <div class="status-dot" id="status-dot"></div>
+                    <span class="status-text" id="status-text">STANDBY</span>
+                </div>
+                <button class="import-btn" id="upload-trigger">
+                    <span>◈ IMPORT</span>
+                </button>
+            </div>
+
+            <input type="file" id="file-input" accept="audio/*" multiple style="display:none;">
+
+            <div class="sys-info">
+                <div>SYS.STATUS: <span>ONLINE</span></div>
+                <div>TRACKS: <span class="highlight" id="track-count">00</span></div>
+                <div>MODE: <span id="mode-name">NEURAL</span></div>
+            </div>
+        </div>
+
+        <!-- 侧边栏 -->
+        <aside class="sidebar glass-panel">
+            <div class="list-container" id="mode-list" style="padding-top: 15px;"></div>
+
+            <div class="section-divider"></div>
+
+            <div class="section-header">
+                <span class="section-label">PLAYLIST</span>
+                <span class="section-count" id="playlist-count">00</span>
+            </div>
+            <div class="list-container" id="playlist">
+                <div style="padding: 30px 20px; text-align: center;">
+                    <div style="color: rgba(255,255,255,0.15); font-size: 11px; letter-spacing: 2px; margin-bottom: 10px;">NO DATA</div>
+                    <div style="color: rgba(255,255,255,0.08); font-size: 9px;">DROP FILES OR CLICK IMPORT</div>
+                </div>
+            </div>
+        </aside>
+
+        <!-- 底部控制栏 -->
+        <div class="controls-bar glass-panel">
+            <div class="progress-area" id="progress-area">
+                <div class="progress-buffer" id="progress-buffer"></div>
+                <div class="progress-track" id="progress-track">
+                    <div class="progress-glow"></div>
+                </div>
+                <div class="time-tooltip" id="time-tooltip">00:00</div>
+            </div>
+
+            <div class="main-controls">
+                <div class="track-display">
+                    <div class="track-name" id="track-name">AWAITING INPUT</div>
+                    <div class="track-meta">
+                        <div class="time-display">
+                            <span id="time-current">00:00</span>
+                            <span class="separator">/</span>
+                            <span id="time-total">00:00</span>
+                        </div>
+                        <div class="track-info" id="track-info">--</div>
+                    </div>
+                </div>
+
+                <div class="control-group">
+                    <button class="ctrl-btn small" id="shuffle-btn" title="Shuffle">⟳</button>
+                    <button class="ctrl-btn" id="prev-btn" title="Previous">⏮</button>
+                    <button class="ctrl-btn play-btn" id="play-btn" title="Play/Pause">▶</button>
+                    <button class="ctrl-btn" id="next-btn" title="Next">⏭</button>
+                    <button class="ctrl-btn small" id="repeat-btn" title="Repeat">↻</button>
+                </div>
+
+                <div class="right-controls">
+                    <div class="volume-control">
+                        <span class="volume-icon" id="volume-icon">🔊</span>
+                        <input type="range" min="0" max="100" value="80" class="volume-slider" id="volume-slider">
+                    </div>
+                    <button class="fullscreen-btn" id="fullscreen-btn">⛶ EXPAND</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 拖放覆盖层 -->
+    <div class="drop-overlay" id="drop-overlay">
+        <div class="drop-icon">◈</div>
+        <div class="drop-text">DROP AUDIO FILES</div>
+    </div>
+
+    <!-- 快捷键提示 -->
+    <div class="shortcuts-hint">
+        <kbd>SPACE</kbd> Play <kbd>←</kbd><kbd>→</kbd> Seek <kbd>M</kbd> Mute <kbd>F</kbd> Fullscreen
+    </div>
+
+    <audio id="audio" style="display:none;"></audio>
+
+<script>
+// ==================== 全局状态 ====================
+const canvas = document.getElementById('visualizer');
+const ctx = canvas.getContext('2d');
+const audio = document.getElementById('audio');
+
+function resizeCanvas() {
+    canvas.width = window.innerWidth;
+    canvas.height = window.innerHeight;
+}
+resizeCanvas();
+window.addEventListener('resize', resizeCanvas);
+
+const state = {
+    tracks: [],
+    currentIdx: 0,
+    mode: 0,
+    hue: 0,
+    audioCtx: null,
+    analyser: null,
+    source: null,
+    isInit: false,
+    isPlaying: false,
+    shuffle: false,
+    repeat: 0, // 0: off, 1: all, 2: one
+    particles: [],
+    stars: [],
+    neuralNodes: []
+};
+
+// ==================== 自定义光标 ====================
+const cursorDot = document.querySelector('.cursor-dot');
+const cursorRing = document.querySelector('.cursor-ring');
+let mouseX = 0, mouseY = 0;
+let ringX = 0, ringY = 0;
+
+document.addEventListener('mousemove', e => {
+    mouseX = e.clientX;
+    mouseY = e.clientY;
+    cursorDot.style.left = mouseX + 'px';
+    cursorDot.style.top = mouseY + 'px';
+});
+
+// 平滑跟随效果
+function updateCursorRing() {
+    ringX += (mouseX - ringX) * 0.15;
+    ringY += (mouseY - ringY) * 0.15;
+    cursorRing.style.left = ringX + 'px';
+    cursorRing.style.top = ringY + 'px';
+    requestAnimationFrame(updateCursorRing);
+}
+updateCursorRing();
+
+// 悬停效果
+document.querySelectorAll('button, .list-item, .import-btn, input').forEach(el => {
+    el.addEventListener('mouseenter', () => cursorRing.classList.add('hover'));
+    el.addEventListener('mouseleave', () => cursorRing.classList.remove('hover'));
+});
+
+// ==================== 文件上传 & 拖放 ====================
+const uploadBtn = document.getElementById('upload-trigger');
+const fileInput = document.getElementById('file-input');
+const playlistDiv = document.getElementById('playlist');
+const dropOverlay = document.getElementById('drop-overlay');
+
+uploadBtn.addEventListener('click', () => fileInput.click());
+
+fileInput.addEventListener('change', e => handleFiles(Array.from(e.target.files)));
+
+// 拖放功能
+document.addEventListener('dragover', e => {
+    e.preventDefault();
+    dropOverlay.classList.add('active');
+});
+
+document.addEventListener('dragleave', e => {
+    if (e.relatedTarget === null) {
+        dropOverlay.classList.remove('active');
+    }
+});
+
+document.addEventListener('drop', e => {
+    e.preventDefault();
+    dropOverlay.classList.remove('active');
+    const files = Array.from(e.dataTransfer.files).filter(f => f.type.startsWith('audio/'));
+    if (files.length > 0) handleFiles(files);
+});
+
+function handleFiles(files) {
+    state.tracks = files.map(f => ({
+        name: f.name.replace(/\.[^/.]+$/, ""),
+        file: f,
+        url: URL.createObjectURL(f)
+    }));
+    
+    document.getElementById('track-count').innerText = state.tracks.length.toString().padStart(2, '0');
+    document.getElementById('playlist-count').innerText = state.tracks.length.toString().padStart(2, '0');
+    
+    updatePlaylistUI();
+    if (state.tracks.length > 0) loadTrack(0);
+    
+    updateStatus('LOADED', true);
+}
+
+function updatePlaylistUI() {
+    playlistDiv.innerHTML = '';
+    
+    if (state.tracks.length === 0) {
+        playlistDiv.innerHTML = `
+            <div style="padding: 30px 20px; text-align: center;">
+                <div style="color: rgba(255,255,255,0.15); font-size: 11px; letter-spacing: 2px; margin-bottom: 10px;">NO DATA</div>
+                <div style="color: rgba(255,255,255,0.08); font-size: 9px;">DROP FILES OR CLICK IMPORT</div>
+            </div>`;
+        return;
+    }
+    
+    state.tracks.forEach((t, i) => {
+        const div = document.createElement('div');
+        div.className = `list-item ${i === state.currentIdx ? 'active' : ''}`;
+        div.innerHTML = `
+            <span class="item-index">${(i + 1).toString().padStart(2, '0')}</span>
+            <span class="item-name">${t.name}</span>
+        `;
+        div.onclick = () => {
+            state.currentIdx = i;
+            loadTrack(i);
+        };
+        playlistDiv.appendChild(div);
+    });
+}
+
+function updateStatus(text, active = false) {
+    document.getElementById('status-text').innerText = text;
+    document.getElementById('status-dot').classList.toggle('inactive', !active);
+}
+
+// ==================== 播放控制 ====================
+const playBtn = document.getElementById('play-btn');
+const prevBtn = document.getElementById('prev-btn');
+const nextBtn = document.getElementById('next-btn');
+const shuffleBtn = document.getElementById('shuffle-btn');
+const repeatBtn = document.getElementById('repeat-btn');
+
+playBtn.addEventListener('click', togglePlay);
+
+function togglePlay() {
+    if (!state.isInit && state.tracks.length > 0) initAudioContext();
+    
+    if (audio.paused) {
+        audio.play();
+        state.isPlaying = true;
+        playBtn.innerText = '⏸';
+        playBtn.classList.add('playing');
+        updateStatus('PLAYING', true);
+    } else {
+        audio.pause();
+        state.isPlaying = false;
+        playBtn.innerText = '▶';
+        playBtn.classList.remove('playing');
+        updateStatus('PAUSED', true);
+    }
+}
+
+prevBtn.addEventListener('click', () => {
+    if (state.tracks.length === 0) return;
+    state.currentIdx = (state.currentIdx - 1 + state.tracks.length) % state.tracks.length;
+    loadTrack(state.currentIdx);
+});
+
+nextBtn.addEventListener('click', playNext);
+
+function playNext() {
+    if (state.tracks.length === 0) return;
+    
+    if (state.shuffle) {
+        state.currentIdx = Math.floor(Math.random() * state.tracks.length);
+    } else {
+        state.currentIdx = (state.currentIdx + 1) % state.tracks.length;
+    }
+    loadTrack(state.currentIdx);
+}
+
+shuffleBtn.addEventListener('click', () => {
+    state.shuffle = !state.shuffle;
+    shuffleBtn.classList.toggle('active', state.shuffle);
+});
+
+repeatBtn.addEventListener('click', () => {
+    state.repeat = (state.repeat + 1) % 3;
+    repeatBtn.classList.toggle('active', state.repeat > 0);
+    repeatBtn.innerText = state.repeat === 2 ? '➊' : '↻';
+});
+
+audio.addEventListener('ended', () => {
+    if (state.repeat === 2) {
+        audio.currentTime = 0;
+        audio.play();
+    } else if (state.repeat === 1 || state.currentIdx < state.tracks.length - 1) {
+        playNext();
+    } else {
+        state.isPlaying = false;
+        playBtn.innerText = '▶';
+        playBtn.classList.remove('playing');
+        updateStatus('ENDED', false);
+    }
+});
+
+// 音量控制
+const volSlider = document.getElementById('volume-slider');
+const volIcon = document.getElementById('volume-icon');
+let lastVolume = 0.8;
+
+volSlider.addEventListener('input', e => {
+    const vol = e.target.value / 100;
+    audio.volume = vol;
+    updateVolumeIcon(vol);
+});
+
+volIcon.addEventListener('click', () => {
+    if (audio.volume > 0) {
+        lastVolume = audio.volume;
+        audio.volume = 0;
+        volSlider.value = 0;
+    } else {
+        audio.volume = lastVolume;
+        volSlider.value = lastVolume * 100;
+    }
+    updateVolumeIcon(audio.volume);
+});
+
+function updateVolumeIcon(vol) {
+    if (vol === 0) volIcon.innerText = '🔇';
+    else if (vol < 0.5) volIcon.innerText = '🔉';
+    else volIcon.innerText = '🔊';
+}
+
+audio.volume = 0.8;
+
+// 进度条
+const progressArea = document.getElementById('progress-area');
+const progressTrack = document.getElementById('progress-track');
+const timeTooltip = document.getElementById('time-tooltip');
+
+audio.addEventListener('timeupdate', () => {
+    if (!isNaN(audio.duration)) {
+        const percent = (audio.currentTime / audio.duration) * 100;
+        progressTrack.style.width = percent + '%';
+        document.getElementById('time-current').innerText = formatTime(audio.currentTime);
+    }
+});
+
+progressArea.addEventListener('mousemove', e => {
+    const rect = progressArea.getBoundingClientRect();
+    const x = e.clientX - rect.left;
+    const percent = x / rect.width;
+    const time = percent * (audio.duration || 0);
+    timeTooltip.innerText = formatTime(time);
+    timeTooltip.style.left = x + 'px';
+});
+
+progressArea.addEventListener('click', e => {
+    const rect = progressArea.getBoundingClientRect();
+    const percent = (e.clientX - rect.left) / rect.width;
+    audio.currentTime = percent * audio.duration;
+});
+
+// 全屏
+const fullscreenBtn = document.getElementById('fullscreen-btn');
+fullscreenBtn.addEventListener('click', () => {
+    if (!document.fullscreenElement) {
+        document.documentElement.requestFullscreen();
+        fullscreenBtn.innerText = '⛶ COLLAPSE';
+    } else {
+        document.exitFullscreen();
+        fullscreenBtn.innerText = '⛶ EXPAND';
+    }
+});
+
+// 键盘快捷键
+document.addEventListener('keydown', e => {
+    if (e.target.tagName === 'INPUT') return;
+    
+    switch(e.code) {
+        case 'Space':
+            e.preventDefault();
+            togglePlay();
+            break;
+        case 'ArrowLeft':
+            audio.currentTime = Math.max(0, audio.currentTime - 5);
+            break;
+        case 'ArrowRight':
+            audio.currentTime = Math.min(audio.duration, audio.currentTime + 5);
+            break;
+        case 'KeyM':
+            volIcon.click();
+            break;
+        case 'KeyF':
+            fullscreenBtn.click();
+            break;
+    }
+});
+
+function loadTrack(idx) {
+    const t = state.tracks[idx];
+    audio.src = t.url;
+    audio.load();
+    
+    if (!state.isInit) initAudioContext();
+    
+    audio.play();
+    state.isPlaying = true;
+    playBtn.innerText = '⏸';
+    playBtn.classList.add('playing');
+    
+    document.getElementById('track-name').innerText = t.name;
+    document.getElementById('time-total').innerText = '00:00';
+    updateStatus('PLAYING', true);
+    
+    audio.addEventListener('loadedmetadata', () => {
+        document.getElementById('time-total').innerText = formatTime(audio.duration);
+        document.getElementById('track-info').innerText = `${Math.floor(audio.duration / 60)}:${Math.floor(audio.duration % 60).toString().padStart(2, '0')}`;
+    }, { once: true });
+    
+    updatePlaylistUI();
+}
+
+function formatTime(s) {
+    if (isNaN(s)) return '00:00';
+    const m = Math.floor(s / 60);
+    const sec = Math.floor(s % 60);
+    return `${m.toString().padStart(2, '0')}:${sec.toString().padStart(2, '0')}`;
+}
+
+// ==================== 音频可视化系统 ====================
+function initAudioContext() {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    state.audioCtx = new AC();
+    state.analyser = state.audioCtx.createAnalyser();
+    state.analyser.fftSize = 2048;
+    state.analyser.smoothingTimeConstant = 0.82;
+    state.source = state.audioCtx.createMediaElementSource(audio);
+    state.source.connect(state.analyser);
+    state.analyser.connect(state.audioCtx.destination);
+    state.isInit = true;
+    
+    // 初始化粒子
+    initParticles();
+    animate();
+}
+
+function initParticles() {
+    // 精致的星空背景
+    for (let i = 0; i < 180; i++) {
+        state.stars.push({
+            x: Math.random() * canvas.width,
+            y: Math.random() * canvas.height,
+            size: Math.random() * 1.8 + 0.2,
+            speed: 0.2 + Math.random() * 0.4,
+            brightness: Math.random()
+        });
+    }
+    
+    // 神经网络节点
+    for (let i = 0; i < 35; i++) {
+        state.neuralNodes.push({
+            x: Math.random() * canvas.width,
+            y: Math.random() * canvas.height,
+            vx: (Math.random() - 0.5) * 0.8,
+            vy: (Math.random() - 0.5) * 0.8,
+            size: 2 + Math.random() * 3
+        });
+    }
+}
+
+// ==================== 视觉模式定义 ====================
+const visualModes = [
+    { name: "NEURAL FLUX", type: "QUANTUM" },
+    { name: "PLASMA WAVE", type: "ENERGY" },
+    { name: "HOLOGRAM CORE", type: "3D" },
+    { name: "CYBER GRID", type: "RETRO" },
+    { name: "VOID PULSE", type: "MINIMAL" },
+    { name: "STARFIELD", type: "AMBIENT" },
+    { name: "FREQUENCY BARS", type: "CLASSIC" }
+];
+
+const modeList = document.getElementById('mode-list');
+
+visualModes.forEach((m, i) => {
+    const div = document.createElement('div');
+    div.className = `list-item ${i === 0 ? 'active' : ''}`;
+    div.innerHTML = `
+        <span class="item-index">${(i + 1).toString().padStart(2, '0')}</span>
+        <span class="item-name">${m.name}</span>
+        <span class="item-type">${m.type}</span>
+    `;
+    div.onclick = () => {
+        state.mode = i;
+        Array.from(modeList.children).forEach(c => c.classList.remove('active'));
+        div.classList.add('active');
+        document.getElementById('mode-name').innerText = m.name.split(' ')[0];
+    };
+    modeList.appendChild(div);
+});
+
+// ==================== 渲染循环 ====================
+function animate() {
+    requestAnimationFrame(animate);
+    
+    if (!state.analyser) return;
+    
+    const bufferLength = state.analyser.frequencyBinCount;
+    const dataArray = new Uint8Array(bufferLength);
+    state.analyser.getByteFrequencyData(dataArray);
+    
+    // 计算频段
+    let bass = 0, mid = 0, high = 0;
+    for (let i = 0; i < bufferLength; i++) {
+        if (i < 40) bass += dataArray[i];
+        else if (i < 150) mid += dataArray[i];
+        else high += dataArray[i];
+    }
+    bass /= 40;
+    mid /= 110;
+    high /= (bufferLength - 150);
+    
+    const avgVolume = (bass + mid + high) / 3;
+    
+    state.hue = (state.hue + 0.3) % 360;
+    
+    // 清除画布
+    ctx.fillStyle = 'rgba(3, 3, 8, 0.15)';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    
+    // 更新光标效果
+    const scale = 1 + (bass / 300);
+    cursorRing.style.transform = `translate(-50%, -50%) scale(${scale})`;
+    
+    // 绘制背景星空
+    drawStars(avgVolume);
+    
+    // 绘制当前模式
+    ctx.save();
+    switch (state.mode) {
+        case 0: drawNeuralFlux(dataArray, bass, mid, high); break;
+        case 1: drawPlasmaWave(dataArray, bass); break;
+        case 2: drawHologramCore(dataArray, bass, mid); break;
+        case 3: drawCyberGrid(dataArray, bass); break;
+        case 4: drawVoidPulse(dataArray, bass); break;
+        case 5: drawStarfield(dataArray, bass, mid); break;
+        case 6: drawFrequencyBars(dataArray, bass); break;
+    }
+    ctx.restore();
+}
+
+// 背景星空 - 精致响应
+function drawStars(volume) {
+    state.stars.forEach(star => {
+        star.y += star.speed * (1 + volume / 80);
+        if (star.y > canvas.height) {
+            star.y = 0;
+            star.x = Math.random() * canvas.width;
+        }
+        
+        const alpha = 0.3 + star.brightness * 0.5 + (volume / 400);
+        ctx.fillStyle = `rgba(255, 255, 255, ${Math.min(alpha, 0.9)})`;
+        ctx.beginPath();
+        ctx.arc(star.x, star.y, star.size, 0, Math.PI * 2);
+        ctx.fill();
+    });
+}
+
+// 模式1: 神经网络流动 - 精致版
+function drawNeuralFlux(data, bass, mid, high) {
+    const cx = canvas.width / 2;
+    const cy = canvas.height / 2;
+    const w = canvas.width;
+    const h = canvas.height;
+    
+    // 优雅地更新节点位置
+    state.neuralNodes.forEach(node => {
+        node.x += node.vx * (1.2 + bass / 80);
+        node.y += node.vy * (1.2 + mid / 80);
+        
+        if (node.x < 0 || node.x > w) node.vx *= -1;
+        if (node.y < 0 || node.y > h) node.vy *= -1;
+    });
+    
+    // 精致的连接线
+    state.neuralNodes.forEach((node, i) => {
+        state.neuralNodes.slice(i + 1).forEach(other => {
+            const dist = Math.hypot(node.x - other.x, node.y - other.y);
+            if (dist < 280) {
+                ctx.beginPath();
+                ctx.moveTo(node.x, node.y);
+                ctx.lineTo(other.x, other.y);
+                ctx.strokeStyle = `hsla(${state.hue}, 70%, 50%, ${(1 - dist / 280) * 0.25})`;
+                ctx.lineWidth = 1;
+                ctx.stroke();
+            }
+        });
+    });
+    
+    // 精致的节点
+    state.neuralNodes.forEach((node, i) => {
+        const val = data[i * 4] || 0;
+        const size = node.size + (val / 40);
+        
+        ctx.beginPath();
+        ctx.arc(node.x, node.y, size, 0, Math.PI * 2);
+        ctx.fillStyle = `hsla(${state.hue + i * 12}, 100%, 65%, 0.85)`;
+        ctx.shadowBlur = 18;
+        ctx.shadowColor = `hsl(${state.hue + i * 12}, 100%, 50%)`;
+        ctx.fill();
+        ctx.shadowBlur = 0;
+    });
+    
+    // 精致的中心环形频谱
+    const ringCount = 4;
+    for (let r = 0; r < ringCount; r++) {
+        const radius = 70 + r * 70 + bass * 0.6;
+        const segments = 72;
+        
+        ctx.beginPath();
+        for (let i = 0; i < segments; i++) {
+            const angle = (i / segments) * Math.PI * 2;
+            const val = data[i + r * 12] || 0;
+            const amp = 35 + (val / 255) * 120 * (1 + bass / 150);
+            const x = cx + Math.cos(angle) * (radius + amp);
+            const y = cy + Math.sin(angle) * (radius + amp);
+            
+            if (i === 0) ctx.moveTo(x, y);
+            else ctx.lineTo(x, y);
+        }
+        ctx.closePath();
+        ctx.strokeStyle = `hsla(${state.hue + r * 35}, 100%, ${65 - r * 8}%, ${0.7 - r * 0.12})`;
+        ctx.lineWidth = 2.5 - r * 0.4;
+        ctx.shadowBlur = 20;
+        ctx.shadowColor = ctx.strokeStyle;
+        ctx.stroke();
+        ctx.shadowBlur = 0;
+    }
+}
+
+// 模式2: 等离子波 - 精致全屏版
+function drawPlasmaWave(data, bass) {
+    const w = canvas.width;
+    const h = canvas.height;
+    const cy = h / 2;
+    const time = Date.now() * 0.001;
+    
+    // 优雅的多层波形
+    for (let layer = 0; layer < 6; layer++) {
+        ctx.beginPath();
+        
+        const step = 3;
+        for (let x = 0; x <= w + step; x += step) {
+            const progress = x / w;
+            const dataIdx = Math.floor(progress * data.length * 0.7);
+            const val = data[dataIdx] || 0;
+            
+            // 柔和的波形叠加
+            const wave1 = Math.sin(x * 0.006 + time * 2 + layer * 0.4) * 60;
+            const wave2 = Math.sin(x * 0.01 - time * 1.5 + layer * 0.2) * 40;
+            const wave3 = Math.sin(x * 0.003 + time) * 25;
+            
+            // 适度的音频响应
+            const audioAmp = (val / 255) * 180 * (1 + bass / 180);
+            const baseY = cy - (layer - 2.5) * 55;
+            const y = baseY + wave1 + wave2 + wave3 + (audioAmp * (layer % 2 === 0 ? 1 : -1));
+            
+            if (x === 0) ctx.moveTo(x, y);
+            else ctx.lineTo(x, y);
+        }
+        
+        const alpha = 0.75 - layer * 0.1;
+        ctx.strokeStyle = `hsla(${state.hue + layer * 35}, 100%, 60%, ${alpha})`;
+        ctx.lineWidth = 3 - layer * 0.3;
+        ctx.shadowBlur = 20;
+        ctx.shadowColor = `hsl(${state.hue + layer * 35}, 100%, 50%)`;
+        ctx.stroke();
+        ctx.shadowBlur = 0;
+    }
+}
+
+// 模式3: 全息核心 - 精致版
+function drawHologramCore(data, bass, mid) {
+    const cx = canvas.width / 2;
+    const cy = canvas.height / 2;
+    const time = Date.now() * 0.001;
+    const maxRadius = Math.min(canvas.width, canvas.height) * 0.38;
+    
+    // 精致的旋转环
+    for (let ring = 0; ring < 5; ring++) {
+        const radius = 70 + (ring / 4) * maxRadius + bass * 0.4;
+        const segments = 10 + ring * 4;
+        
+        ctx.save();
+        ctx.translate(cx, cy);
+        ctx.rotate(time * (0.35 + ring * 0.1) * (ring % 2 === 0 ? 1 : -1));
+        
+        for (let i = 0; i < segments; i++) {
+            const angle = (i / segments) * Math.PI * 2;
+            const val = data[i * 5 + ring * 10] || 0;
+            const len = 25 + (val / 255) * 90 * (1 + bass / 200);
+            
+            ctx.save();
+            ctx.rotate(angle);
+            ctx.translate(radius, 0);
+            
+            const hue = state.hue + ring * 30 + i * 2;
+            ctx.fillStyle = `hsla(${hue}, 100%, 65%, 0.85)`;
+            ctx.shadowBlur = 15;
+            ctx.shadowColor = `hsl(${hue}, 100%, 50%)`;
+            ctx.fillRect(-2, -len/2, 4, len);
+            ctx.shadowBlur = 0;
+            
+            ctx.restore();
+        }
+        
+        // 细腻的环线
+        ctx.beginPath();
+        ctx.arc(0, 0, radius, 0, Math.PI * 2);
+        ctx.strokeStyle = `hsla(${state.hue + ring * 30}, 70%, 50%, 0.3)`;
+        ctx.lineWidth = 1;
+        ctx.stroke();
+        
+        ctx.restore();
+    }
+    
+    // 精致的中心球体
+    const coreSize = 45 + bass / 4;
+    const gradient = ctx.createRadialGradient(cx, cy, 0, cx, cy, coreSize);
+    gradient.addColorStop(0, `hsla(${state.hue}, 100%, 90%, 1)`);
+    gradient.addColorStop(0.4, `hsla(${state.hue}, 100%, 65%, 0.7)`);
+    gradient.addColorStop(1, `hsla(${state.hue}, 100%, 40%, 0)`);
+    
+    ctx.beginPath();
+    ctx.arc(cx, cy, coreSize, 0, Math.PI * 2);
+    ctx.fillStyle = gradient;
+    ctx.shadowBlur = 50;
+    ctx.shadowColor = `hsl(${state.hue}, 100%, 50%)`;
+    ctx.fill();
+    ctx.shadowBlur = 0;
+}
+
+// 模式4: 赛博网格 - 精致全屏版
+function drawCyberGrid(data, bass) {
+    const w = canvas.width;
+    const h = canvas.height;
+    const cx = w / 2;
+    const horizonY = h * 0.62;
+    
+    // 精致透视网格
+    ctx.strokeStyle = `rgba(0, 243, 255, 0.12)`;
+    ctx.lineWidth = 1;
+    
+    // 横线 - 透视感
+    for (let i = 0; i < 25; i++) {
+        const y = horizonY + Math.pow(i, 1.3) * 8;
+        if (y > h) break;
+        ctx.beginPath();
+        ctx.moveTo(0, y);
+        ctx.lineTo(w, y);
+        ctx.globalAlpha = 1 - i * 0.03;
+        ctx.stroke();
+    }
+    ctx.globalAlpha = 1;
+    
+    // 纵线 - 向地平线收敛
+    const cols = 40;
+    for (let i = 0; i <= cols; i++) {
+        const topX = (i / cols) * w;
+        const bottomX = cx + (topX - cx) * 2.5;
+        
+        ctx.beginPath();
+        ctx.moveTo(topX, horizonY);
+        ctx.lineTo(bottomX, h + 50);
+        ctx.stroke();
+    }
+    
+    // 精致频谱柱
+    const barCount = Math.ceil(w / 10);
+    const barWidth = w / barCount;
+    const baseY = horizonY - 8;
+    
+    for (let i = 0; i < barCount; i++) {
+        const x = i * barWidth;
+        const progress = i / barCount;
+        const dataIdx = Math.floor(progress * data.length * 0.65);
+        const val = data[dataIdx] || 0;
+        
+        const height = (val / 255) * h * 0.45 * (1 + bass / 180);
+        
+        if (height < 3) continue;
+        
+        const hue = state.hue + progress * 140;
+        const gradient = ctx.createLinearGradient(x, baseY - height, x, baseY);
+        gradient.addColorStop(0, `hsla(${hue}, 100%, 75%, 0.95)`);
+        gradient.addColorStop(0.6, `hsla(${hue}, 100%, 55%, 0.8)`);
+        gradient.addColorStop(1, `hsla(${hue}, 100%, 40%, 0.4)`);
+        
+        ctx.fillStyle = gradient;
+        ctx.shadowBlur = 15;
+        ctx.shadowColor = `hsl(${hue}, 100%, 50%)`;
+        ctx.fillRect(x + 1, baseY - height, barWidth - 2, height);
+        
+        // 柔和反射
+        ctx.shadowBlur = 0;
+        ctx.fillStyle = `hsla(${hue}, 100%, 50%, ${0.15 * (height / 200)})`;
+        ctx.fillRect(x + 1, baseY + 4, barWidth - 2, height * 0.25);
+    }
+    
+    // 地平线微光
+    const lineGradient = ctx.createLinearGradient(0, horizonY, w, horizonY);
+    lineGradient.addColorStop(0, `rgba(0, 243, 255, 0)`);
+    lineGradient.addColorStop(0.5, `rgba(0, 243, 255, 0.6)`);
+    lineGradient.addColorStop(1, `rgba(0, 243, 255, 0)`);
+    ctx.beginPath();
+    ctx.moveTo(0, horizonY);
+    ctx.lineTo(w, horizonY);
+    ctx.strokeStyle = lineGradient;
+    ctx.lineWidth = 1;
+    ctx.shadowBlur = 10;
+    ctx.shadowColor = `rgba(0, 243, 255, 0.5)`;
+    ctx.stroke();
+    ctx.shadowBlur = 0;
+}
+
+// 模式5: 虚空脉冲 - 精致版
+function drawVoidPulse(data, bass) {
+    const cx = canvas.width / 2;
+    const cy = canvas.height / 2;
+    const time = Date.now() * 0.002;
+    const maxRadius = Math.min(canvas.width, canvas.height) * 0.45;
+    
+    // 精致的同心圆脉冲
+    const rings = 10;
+    for (let i = 0; i < rings; i++) {
+        const val = data[i * 10] || 0;
+        const baseRadius = 35 + (i / rings) * maxRadius;
+        const radius = baseRadius + (val / 255) * 50 + Math.sin(time + i * 0.4) * 12;
+        
+        ctx.beginPath();
+        ctx.arc(cx, cy, radius, 0, Math.PI * 2);
+        ctx.strokeStyle = `hsla(${state.hue + i * 10}, 70%, 55%, ${0.7 - i * 0.055})`;
+        ctx.lineWidth = 2;
+        ctx.shadowBlur = 18;
+        ctx.shadowColor = `hsl(${state.hue}, 100%, 50%)`;
+        ctx.stroke();
+        ctx.shadowBlur = 0;
+    }
+    
+    // 精致的中心核心
+    const coreRadius = 32 + bass / 6;
+    const coreGradient = ctx.createRadialGradient(cx, cy, 0, cx, cy, coreRadius);
+    coreGradient.addColorStop(0, `hsla(${state.hue}, 100%, 90%, 1)`);
+    coreGradient.addColorStop(0.5, `hsla(${state.hue}, 100%, 65%, 0.7)`);
+    coreGradient.addColorStop(1, `hsla(${state.hue}, 100%, 45%, 0)`);
+    
+    ctx.beginPath();
+    ctx.arc(cx, cy, coreRadius, 0, Math.PI * 2);
+    ctx.fillStyle = coreGradient;
+    ctx.shadowBlur = 60;
+    ctx.shadowColor = `hsl(${state.hue}, 100%, 50%)`;
+    ctx.fill();
+    ctx.shadowBlur = 0;
+    
+    // 精致的能量线
+    const lineCount = 24;
+    for (let i = 0; i < lineCount; i++) {
+        const angle = (i / lineCount) * Math.PI * 2 + time * 0.3;
+        const val = data[i * 5] || 0;
+        const len = maxRadius * 0.5 + (val / 255) * maxRadius * 0.4;
+        
+        ctx.save();
+        ctx.translate(cx, cy);
+        ctx.rotate(angle);
+        
+        const gradient = ctx.createLinearGradient(coreRadius, 0, len, 0);
+        gradient.addColorStop(0, `hsla(${state.hue + i * 6}, 100%, 65%, 0.8)`);
+        gradient.addColorStop(0.6, `hsla(${state.hue + i * 6}, 100%, 55%, 0.4)`);
+        gradient.addColorStop(1, `hsla(${state.hue + i * 6}, 100%, 50%, 0)`);
+        
+        ctx.strokeStyle = gradient;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(coreRadius + 8, 0);
+        ctx.lineTo(len, 0);
+        ctx.stroke();
+        
+        ctx.restore();
+    }
+}
+
+// 模式6: 星场流动 - 精致版
+function drawStarfield(data, bass, mid) {
+    const cx = canvas.width / 2;
+    const cy = canvas.height / 2;
+    
+    // 控制粒子数量
+    if (state.particles.length < 350) {
+        for (let i = 0; i < 4; i++) {
+            state.particles.push({
+                x: cx + (Math.random() - 0.5) * 120,
+                y: cy + (Math.random() - 0.5) * 120,
+                vx: (Math.random() - 0.5) * 3,
+                vy: (Math.random() - 0.5) * 3,
+                size: Math.random() * 2.5 + 0.5,
+                hue: state.hue + Math.random() * 80,
+                life: 1
+            });
+        }
+    }
+    
+    // 精致的粒子效果
+    state.particles = state.particles.filter(p => {
+        const speed = 1.3 + bass / 40;
+        p.x += p.vx * speed;
+        p.y += p.vy * speed;
+        p.vx *= 1.02;
+        p.vy *= 1.02;
+        p.life -= 0.004;
+        
+        if (p.life > 0 && p.x > -30 && p.x < canvas.width + 30 && p.y > -30 && p.y < canvas.height + 30) {
+            const size = p.size * (1 + bass / 80);
+            
+            ctx.beginPath();
+            ctx.arc(p.x, p.y, size, 0, Math.PI * 2);
+            ctx.fillStyle = `hsla(${p.hue}, 100%, 75%, ${p.life * 0.9})`;
+            ctx.shadowBlur = 12;
+            ctx.shadowColor = `hsl(${p.hue}, 100%, 55%)`;
+            ctx.fill();
+            ctx.shadowBlur = 0;
+            
+            // 柔和的拖尾
+            if (p.life > 0.4) {
+                ctx.beginPath();
+                ctx.moveTo(p.x, p.y);
+                ctx.lineTo(p.x - p.vx * 2, p.y - p.vy * 2);
+                ctx.strokeStyle = `hsla(${p.hue}, 100%, 65%, ${p.life * 0.3})`;
+                ctx.lineWidth = size * 0.4;
+                ctx.stroke();
+            }
+            return true;
+        }
+        return false;
+    });
+}
+
+// 模式7: 经典频率条 - 精致全屏版
+function drawFrequencyBars(data, bass) {
+    const w = canvas.width;
+    const h = canvas.height;
+    const centerY = h / 2;
+    
+    // 更多细腻的条形
+    const barCount = Math.ceil(w / 8);
+    const barWidth = w / barCount;
+    const gap = 2;
+    
+    for (let i = 0; i < barCount; i++) {
+        const x = i * barWidth;
+        const dataIndex = Math.floor((i / barCount) * data.length * 0.6);
+        const val = data[dataIndex] || 0;
+        
+        // 适度的高度响应
+        const height = (val / 255) * h * 0.38 * (1 + bass / 200);
+        
+        if (height < 2) continue; // 跳过太小的条形保持干净
+        
+        const hue = state.hue + (i / barCount) * 180;
+        const gradient = ctx.createLinearGradient(x, centerY - height, x, centerY + height);
+        gradient.addColorStop(0, `hsla(${hue}, 100%, 70%, 0.95)`);
+        gradient.addColorStop(0.5, `hsla(${hue}, 100%, 55%, 0.85)`);
+        gradient.addColorStop(1, `hsla(${hue}, 100%, 70%, 0.95)`);
+        
+        ctx.fillStyle = gradient;
+        ctx.shadowBlur = 12;
+        ctx.shadowColor = `hsl(${hue}, 100%, 50%)`;
+        
+        // 上下对称
+        ctx.fillRect(x, centerY - height, barWidth - gap, height);
+        ctx.fillRect(x, centerY, barWidth - gap, height);
+        
+        ctx.shadowBlur = 0;
+    }
+}
+</script>
+</body>
+</html>
